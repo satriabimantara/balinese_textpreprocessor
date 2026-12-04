@@ -15,7 +15,7 @@ def read_readme():
 
 setup(
     name='balinese_textpreprocessor',  # The name users will use to pip install
-    version='2.2.1',  # current version v2.2.1
+    version='2.2.2',  # current version v2.2.2
     # Automatically finds 'balipkg' and any sub-packages
     packages=find_packages(),
 
