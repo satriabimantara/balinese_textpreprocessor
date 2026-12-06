@@ -1,10 +1,10 @@
 import re
-import os
 
 
 class LemmatizationRules:
     def __init__(self, vocabs):
         self.vocabs = vocabs
+        self._vocab_set = set(vocabs)  # O(1) membership; self.vocabs keeps the order for tie-breaking
 
     # def loadBalineseVocabs(self):
     #     balinese_vocab_path = os.path.join(os.path.dirname(__file__), "..",
@@ -15,7 +15,7 @@ class LemmatizationRules:
     #     return vocabs
 
     def checkVocab(self, word_input):
-        if (word_input in self.vocabs):
+        if (word_input in self._vocab_set):
             return True
         else:
             return False

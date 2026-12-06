@@ -475,10 +475,59 @@ class TextPreprocessor:
 
         return " ".join(tokenize_text)
 
-    def lemmatize_text(self, text):
-        BALINESE_VOCABS = TextPreprocessor._BALINESE_VOCAB
-        lemmatized_tokens = [Lemmatization(BALINESE_VOCABS).lemmatization(
-            token.strip()) for token in text.split(' ')]
+    _LEMMATIZERS = {}
+
+    def get_lemmatizer(self, max_distance=Lemmatization.DEFAULT_MAX_DISTANCE):
+        """One shared Lemmatization instance per max_distance (building it per token is slow)."""
+        if max_distance not in TextPreprocessor._LEMMATIZERS:
+            TextPreprocessor._LEMMATIZERS[max_distance] = Lemmatization(
+                TextPreprocessor._BALINESE_VOCAB, max_distance=max_distance)
+        return TextPreprocessor._LEMMATIZERS[max_distance]
+
+    # tanda yang membuka kalimat/kutipan: kata sesudahnya boleh berhuruf kapital tanpa menjadi nama diri
+    _OPENERS = {'"', '“', '‘', "'", ':', '(', '[', '.', '!', '?', '…', '-', '—'}
+
+    def detect_proper_nouns(self, texts):
+        """Nama diri dari teks asli (belum case folding), untuk pengaman lematisasi.
+
+        Sebuah kata (huruf kecil) dianggap nama diri bila (a) paling sedikit sekali muncul diawali
+        huruf kapital di posisi yang bukan awal kalimat/kutipan, dan (b) tidak pernah muncul dalam
+        huruf kecil seluruhnya di teks mana pun. Kata yang hanya muncul berhuruf kapital di awal
+        kalimat tidak dapat dibedakan dan tidak dimasukkan (ditangani batas jarak Levenshtein).
+
+        Args:
+            texts (iterable of str): kalimat atau paragraf asli. Jangan sertakan judul (huruf kapital di tiap kata).
+
+        Returns:
+            set of str: bentuk huruf kecil nama diri.
+        """
+        capitalized, lowercase = set(), set()
+        for text in texts:
+            initial = True
+            for token in self.balinese_word_tokenize(text):
+                if not any(ch.isalpha() for ch in token):
+                    if token in self._OPENERS:
+                        initial = True
+                    continue
+                if token.islower():
+                    lowercase.add(token)
+                elif token[0].isupper() and not initial:
+                    capitalized.add(token.lower())
+                initial = False
+        return capitalized - lowercase
+
+    def lemmatize_text(self, text, proper_nouns=None, max_distance=Lemmatization.DEFAULT_MAX_DISTANCE):
+        """Lematisasi per token (dipisah spasi).
+
+        Args:
+            text (str): teks.
+            proper_nouns (set of str or None): nama diri huruf kecil (lihat detect_proper_nouns); tidak dilematisasi.
+            max_distance (int or None): batas jarak Levenshtein (None = perilaku lama).
+        """
+        lemmatizer = self.get_lemmatizer(max_distance)
+        proper_nouns = proper_nouns or set()
+        lemmatized_tokens = [lemmatizer.lemmatization(token.strip(), is_proper_noun=token.strip().lower() in proper_nouns)
+                             for token in text.split(' ')]
         return ' '.join(lemmatized_tokens)
 
     def replace_substrings(self, text, substrings=None):

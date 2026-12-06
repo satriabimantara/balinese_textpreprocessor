@@ -47,6 +47,6 @@ def load_balinese_lemmatization_file():
     file_path = get_package_data_path(
         'lemmatization', 'balivocab.txt')
     vocabs = []
-    with open(file_path) as f:
+    with open(file_path, encoding='utf-8') as f:  # was the OS default (cp1252 on Windows)
         vocabs = f.read().splitlines()
     return vocabs
